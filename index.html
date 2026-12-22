@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>塑料权衡挑战</title>
+<style>
+/* ====== 设计令牌：浅色（默认） ====== */
+:root {
+  --bg: #F1F6F3;
+  --surface: #FFFFFF;
+  --surface-2: #EAF1ED;
+  --surface-3: #F7FAF8;
+  --ink: #16302B;
+  --ink-2: #46615A;
+  --ink-3: #54665E;
+  --border: #D8E5DF;
+  --accent: #0E7A5F;
+  --accent-strong: #0A5C48;
+  --accent-soft: #DDF0E8;
+  --warn: #C77D1F;
+  --warn-soft: #F7E9D2;
+  --danger: #B3442E;
+  --danger-soft: #F3E3E0;
+  --good: #2E8B57;
+  --on-accent: #FFFFFF;
+  --shadow: 0 1px 2px rgba(22,48,43,.06), 0 6px 20px rgba(22,48,43,.08);
+  --shadow-lg: 0 2px 4px rgba(22,48,43,.08), 0 12px 32px rgba(22,48,43,.12);
+}
+
+/* ====== 深色：跟随系统 ====== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1714;
+    --surface: #15221D;
+    --surface-2: #1C2C26;
+    --surface-3: #12201B;
+    --ink: #E7F0EC;
+    --ink-2: #A9BCB5;
+    --ink-3: #90A49B;
+    --border: #2A3D35;
+    --accent: #2BB98A;
+    --accent-strong: #4CD3A5;
+    --accent-soft: #17362C;
+    --warn: #E09A3E;
+    --warn-soft: #3A2B14;
+    --danger: #E06A4A;
+    --danger-soft: #3A2320;
+    --good: #4FC185;
+    --on-accent: #06251C;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.4);
+    --shadow-lg: 0 2px 4px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1714;
+  --surface: #15221D;
+  --surface-2: #1C2C26;
+  --surface-3: #12201B;
+  --ink: #E7F0EC;
+  --ink-2: #A9BCB5;
+  --ink-3: #73857E;
+  --border: #2A3D35;
+  --accent: #2BB98A;
+  --accent-strong: #4CD3A5;
+  --accent-soft: #17362C;
+  --warn: #E09A3E;
+  --warn-soft: #3A2B14;
+  --danger: #E06A4A;
+  --danger-soft: #3A2320;
+  --good: #4FC185;
+  --on-accent: #06251C;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.4);
+  --shadow-lg: 0 2px 4px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.45);
+}
+
+/* ====== 基础 ====== */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.app { max-width: 880px; margin: 0 auto; padding: 24px 20px 72px; }
+
+h1, h2, h3, h4 { line-height: 1.25; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.mono { font-family: "SF Mono", "Consolas", "Menlo", "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+
+/* ====== 顶栏 ====== */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 2px 18px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+.brand .logo { font-size: 22px; }
+.brand .tag { font-weight: 500; font-size: 12px; color: var(--ink-3); margin-left: 2px; }
+.top-state { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.btn-sm { font-size: 13px; padding: 8px 14px; }
+
+/* ====== 卡片 ====== */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 24px;
+}
+.card + .card { margin-top: 20px; }
+
+/* ====== 按钮 ====== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 600; font-size: 15px; padding: 12px 22px; border-radius: 12px;
+  border: 1px solid transparent; transition: transform .06s ease, box-shadow .12s ease, background .12s ease;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-strong); box-shadow: var(--shadow); }
+.btn-ghost { background: var(--surface-2); color: var(--ink); border-color: var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent-strong); }
+.btn-block { width: 100%; }
+
+/* ====== 引导页 ====== */
+.intro-head { text-align: left; margin-bottom: 20px; }
+.intro-head h1 { font-size: 28px; margin-bottom: 8px; }
+.intro-head p { color: var(--ink-2); font-size: 16px; max-width: 60ch; }
+.rule-list { display: grid; gap: 12px; margin: 20px 0 24px; }
+.rule { display: flex; gap: 14px; padding: 16px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 12px; }
+.rule .ic { font-size: 22px; line-height: 1; }
+.rule h4 { font-size: 15px; margin-bottom: 2px; }
+.rule p { font-size: 14px; color: var(--ink-2); }
+
+/* ====== 状态面板（游戏页） ====== */
+.status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.stat {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 16px; box-shadow: var(--shadow);
+}
+.stat .lab { font-size: 12px; color: var(--ink-3); font-weight: 600; letter-spacing: .04em; }
+.stat .val { font-size: 30px; font-weight: 700; margin: 4px 0 0; }
+.stat .val small { font-size: 14px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
+.stat.round .val { color: var(--ink); }
+
+/* 污染进度条 */
+.bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 10px; }
+.bar > i { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .4s ease, background .4s ease; }
+.tone-good { color: var(--good); }
+.tone-warn { color: var(--warn); }
+.tone-danger { color: var(--danger); }
+.bar > i.tone-good { background: var(--good); }
+.bar > i.tone-warn { background: var(--warn); }
+.bar > i.tone-danger { background: var(--danger); }
+
+/* ====== 轮次卡片 ====== */
+.round-card .round-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.round-card h2 { font-size: 20px; }
+.round-card .round-of { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.task-banner {
+  display: flex; align-items: center; gap: 10px; margin: 16px 0;
+  background: var(--accent-soft); border: 1px solid transparent; border-radius: 12px; padding: 12px 16px;
+  font-size: 14px;
+}
+.task-banner .ic { font-size: 20px; }
+.task-banner b { font-weight: 700; }
+.delta-up { color: var(--danger); font-weight: 700; }
+.delta-gain { color: var(--good); font-weight: 700; }
+.delta-cost { color: var(--danger); font-weight: 700; }
+.question { font-size: 16px; margin: 18px 0 12px; font-weight: 600; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice {
+  text-align: left; border: 2px solid var(--border); border-radius: 14px; background: var(--surface-3);
+  padding: 16px; transition: border-color .12s ease, transform .06s ease, box-shadow .12s ease;
+}
+.choice:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+.choice .c-ic { font-size: 26px; }
+.choice .c-title { font-weight: 700; font-size: 16px; margin: 6px 0 2px; }
+.choice .c-sub { font-size: 13px; color: var(--ink-2); }
+.choice.upgrade:hover { border-color: var(--accent); }
+.choice.upgrade .c-title { color: var(--accent-strong); }
+.choice.discard:hover { border-color: var(--warn); }
+.choice.discard .c-title { color: var(--warn); }
+.choice:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* 反馈区 */
+.feedback {
+  margin-top: 18px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-3); font-size: 14px;
+}
+.feedback .fb-title { font-weight: 700; margin-bottom: 2px; }
+.feedback .fb-detail { color: var(--ink-2); margin-top: 6px; font-size: 13px; }
+.next-row { margin-top: 16px; display: flex; justify-content: flex-end; }
+
+/* ====== 结算页 ====== */
+.summary-head { margin-bottom: 20px; }
+.summary-head h1 { font-size: 26px; margin-bottom: 6px; }
+.summary-head p { color: var(--ink-2); }
+.hero-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.hero {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 20px; box-shadow: var(--shadow);
+}
+.hero .lab { font-size: 12px; color: var(--ink-3); font-weight: 600; letter-spacing: .04em; }
+.hero .val { font-size: 40px; font-weight: 800; margin: 6px 0 0; }
+.hero .val small { font-size: 16px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
+.hero .sub { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700;
+  padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
+}
+.badge.eco { background: var(--accent-soft); color: var(--accent-strong); }
+.badge.bal { background: var(--warn-soft); color: var(--warn); }
+.badge.pts { background: var(--danger-soft); color: var(--danger); }
+
+.card-title { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; margin-bottom: 12px; }
+.analysis-text { font-size: 15px; color: var(--ink); }
+
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.chartbox { min-width: 0; }
+.chart-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: var(--ink-2); }
+.chart-wrap { position: relative; }
+.chart-svg { width: 100%; height: auto; display: block; }
+.gline { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
+.glabel { fill: var(--ink-3); font-size: 11px; }
+.pline { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.pdot { fill: var(--surface); stroke-width: 2; }
+.hit { fill: transparent; cursor: pointer; }
+.plabel { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.tooltip {
+  position: absolute; background: var(--ink); color: var(--surface);
+  padding: 5px 9px; border-radius: 7px; font-size: 12px; pointer-events: none; white-space: nowrap;
+  box-shadow: var(--shadow); z-index: 5;
+}
+
+/* 反馈表单 */
+label.field-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+textarea {
+  width: 100%; min-height: 110px; resize: vertical; font-family: inherit; font-size: 14px;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-3);
+  color: var(--ink); line-height: 1.6;
+}
+textarea:focus { border-color: var(--accent); background: var(--surface); }
+.hint { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+.optional-q { margin-top: 16px; }
+.optional-q .q-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.radio-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-pill { position: relative; }
+.radio-pill input { position: absolute; opacity: 0; }
+.radio-pill span {
+  display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-3); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .12s ease;
+}
+.radio-pill input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 700; }
+.radio-pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.explain-text { font-size: 15px; color: var(--ink); }
+.explain-text .lead { font-weight: 700; color: var(--accent-strong); }
+
+.export-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+pre.json {
+  background: var(--surface-3); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; font-size: 12px; overflow-x: auto; max-height: 260px;
+  font-family: "SF Mono", "Consolas", "Menlo", monospace; color: var(--ink-2); line-height: 1.5;
+}
+
+/* 历史表 */
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table.history { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.history th, table.history td { text-align: center; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.history th { color: var(--ink-3); font-weight: 600; font-size: 12px; letter-spacing: .03em; }
+table.history td.num { font-family: "SF Mono", "Consolas", "Menlo", monospace; font-variant-numeric: tabular-nums; }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.chip.up { background: var(--accent-soft); color: var(--accent-strong); }
+.chip.disc { background: var(--warn-soft); color: var(--warn); }
+
+/* ====== 响应式 ====== */
+@media (max-width: 640px) {
+  .status-grid, .hero-grid { grid-template-columns: 1fr 1fr; }
+  .status-grid .stat:last-child, .hero-grid .hero:last-child { grid-column: 1 / -1; }
+  .choices { grid-template-columns: 1fr; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .topbar { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .intro-head h1 { font-size: 24px; }
+  .hero .val { font-size: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* 数字闪烁 */
+.flash { animation: flash .5s ease; }
+@keyframes flash {
+  0% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">♻️</span>
+      <span>塑料权衡挑战<span class="tag">· 积分制 · 12 轮挑战</span></span>
+    </div>
+    <div class="topbar-right">
+      <span class="top-state" id="top-state"></span>
+      <button class="btn btn-ghost btn-sm" id="btn-restart-top" onclick="startChallenge()" hidden>🔄 重新开始</button>
+    </div>
+  </header>
+
+  <!-- ===== 引导页 ===== -->
+  <section id="screen-intro" class="screen">
+    <div class="card">
+      <div class="intro-head">
+        <p class="eyebrow">iGEM · Human Practices 模拟</p>
+        <h1>欢迎来到「塑料权衡挑战」</h1>
+        <p>你在实验室里，一边做实验赚积分，一边要面对塑料耗材带来的污染。你要在「投入资源升级漆酶」与「省事地丢弃塑料」之间做出 12 次选择。你的选择，会帮助我们理解真实世界里的环保权衡。</p>
+      </div>
+      <div class="rule-list">
+        <div class="rule">
+          <span class="ic">🎯</span>
+          <div><h4>起始状态</h4><p>你拥有 <b>100 积分</b>，污染指数从 <b>0%</b> 开始。</p></div>
+        </div>
+        <div class="rule">
+          <span class="ic">🧪</span>
+          <div><h4>每轮任务</h4><p>完成一项实验室任务，自动 <b>+5 积分</b>，同时污染指数 <b>+2%</b>。</p></div>
+        </div>
+        <div class="rule">
+          <span class="ic">⚖️</span>
+          <div><h4>你的选择</h4><p>「<b>升级漆酶</b>」：花 10 积分，抵消本轮污染增长；或「<b>丢弃塑料耗材</b>」：保留积分，接受污染增长。</p></div>
+        </div>
+        <div class="rule">
+          <span class="ic">📊</span>
+          <div><h4>最终结算</h4><p>12 轮结束后，查看你的最终积分、污染指数、行为分析，并留下你的真实想法。</p></div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="startChallenge()">🧪 开始挑战</button>
+    </div>
+  </section>
+
+  <!-- ===== 游戏页 ===== -->
+  <section id="screen-game" class="screen" hidden>
+    <div id="game-body"></div>
+  </section>
+
+  <!-- ===== 结算页 ===== -->
+  <section id="screen-summary" class="screen" hidden>
+    <div id="summary-body"></div>
+  </section>
+
+</div>
+
+<script>
+/* ================= 常量与状态 ================= */
+const TOTAL_ROUNDS = 12;
+const START_POINTS = 100;
+const TASK_POINTS = 5;      // 每轮实验室任务 +5 积分
+const TASK_POLLUTION = 2;   // 每轮实验室任务污染 +2%
+const UPGRADE_COST = 10;    // 升级漆酶花费 10 积分（恰好抵消本轮 +2% 污染）
+
+let g = null;               // 当前游戏状态
+
+function resetGame() {
+  g = {
+    round: 1,               // 当前轮次（1 ~ 12）
+    points: START_POINTS,   // 当前积分
+    pollution: 0,           // 当前污染指数（%）
+    upgrades: 0,            // 累计升级漆酶次数
+    history: [],            // 每轮记录：{round, choice, points, pollution, upgrades}
+    trajectory: [{ round: 0, points: START_POINTS, pollution: 0 }], // 含起始点，用于画曲线
+  };
+}
+
+/* ================= 屏幕切换 ================= */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.hidden = (s.id !== id));
+  const restartBtn = document.getElementById('btn-restart-top');
+  if (restartBtn) restartBtn.hidden = (id !== 'screen-game');
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+}
+
+/* ================= 游戏主流程 ================= */
+function startChallenge() {
+  resetGame();
+  startRound();
+}
+
+// 进入一轮：自动完成实验室任务（+5 积分、+2% 污染）
+function startRound() {
+  g.points += TASK_POINTS;
+  g.pollution += TASK_POLLUTION;
+  showScreen('screen-game');
+  renderGame('choice');
+}
+
+// 玩家做出选择
+function choose(choice) {
+  if (choice === 'upgrade') {
+    if (g.points < UPGRADE_COST) return;           // 防御：积分不足（正常流程不会触发）
+    g.points -= UPGRADE_COST;
+    g.pollution -= TASK_POLLUTION;                  // 抵消本轮污染增长
+    g.upgrades += 1;
+  }
+  // 本轮结束，记录
+  g.history.push({
+    round: g.round,
+    choice: choice,                                 // 'upgrade' | 'discard'
+    points: g.points,
+    pollution: g.pollution,
+    upgrades: g.upgrades,
+  });
+  g.trajectory.push({ round: g.round, points: g.points, pollution: g.pollution });
+  renderGame('feedback', choice);
+}
+
+// 进入下一轮 / 结束
+function nextRound() {
+  g.round += 1;
+  if (g.round > TOTAL_ROUNDS) {
+    showSummary();
+  } else {
+    startRound();
+  }
+}
+
+/* ================= 污染状态色 ================= */
+function pollutionTone(p) {
+  if (p < 8) return { cls: 'tone-good', color: 'var(--good)' };
+  if (p < 16) return { cls: 'tone-warn', color: 'var(--warn)' };
+  return { cls: 'tone-danger', color: 'var(--danger)' };
+}
+
+/* ================= 渲染游戏页 ================= */
+function renderGame(phase, lastChoice) {
+  const body = document.getElementById('game-body');
+  const tone = pollutionTone(g.pollution);
+  const afford = g.points >= UPGRADE_COST;
+  const isLast = g.round === TOTAL_ROUNDS;
+
+  document.getElementById('top-state').textContent =
+    `第 ${g.round} / ${TOTAL_ROUNDS} 轮 · 积分 ${g.points} · 污染 ${g.pollution}%`;
+
+  let feedbackHTML = '';
+  if (phase === 'feedback') {
+    if (lastChoice === 'upgrade') {
+      feedbackHTML = `
+        <div class="feedback">
+          <div class="fb-title">✅ 升级成功</div>
+          <div>花费 <b class="delta-cost">-${UPGRADE_COST} 积分</b>，本轮污染增长已被漆酶 <b>抵消</b>（-${TASK_POLLUTION}%）。</div>
+          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染指数 ${g.pollution}% · 累计升级 ${g.upgrades} 次</div>
+        </div>`;
+    } else {
+      feedbackHTML = `
+        <div class="feedback">
+          <div class="fb-title">🗑️ 已丢弃塑料耗材</div>
+          <div>本轮污染增长 <b class="delta-up">+${TASK_POLLUTION}%</b> 无法抵消，积分保持不变。</div>
+          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染指数 ${g.pollution}% · 累计升级 ${g.upgrades} 次</div>
+        </div>`;
+    }
+  }
+
+  body.innerHTML = `
+    <div class="status-grid">
+      <div class="stat">
+        <div class="lab">当前轮次</div>
+        <div class="val">${g.round}<small>/ ${TOTAL_ROUNDS}</small></div>
+      </div>
+      <div class="stat">
+        <div class="lab">积分</div>
+        <div class="val" id="stat-points">${g.points}<small>分</small></div>
+      </div>
+      <div class="stat">
+        <div class="lab">污染指数</div>
+        <div class="val ${tone.cls}" id="stat-pollution">${g.pollution}<small>%</small></div>
+        <div class="bar"><i class="${tone.cls}" style="width:${Math.min(100, g.pollution)}%"></i></div>
+      </div>
+    </div>
+
+    <div class="card round-card">
+      <div class="round-top">
+        <h2>第 ${g.round} 轮 · 实验室任务</h2>
+        <span class="round-of">累计升级漆酶 ${g.upgrades} 次</span>
+      </div>
+
+      <div class="task-banner">
+        <span class="ic">🧪</span>
+        <span>本轮实验室任务完成：积分 <b class="delta-gain">+${TASK_POINTS}</b>，污染指数 <b class="delta-up">+${TASK_POLLUTION}%</b>。</span>
+      </div>
+
+      ${phase === 'choice' ? `
+        <div class="question">现在，这份塑料耗材需要处理，你会怎么选择？</div>
+        <div class="choices">
+          <button class="choice upgrade" onclick="choose('upgrade')" ${afford ? '' : 'disabled'}>
+            <div class="c-ic">🧪</div>
+            <div class="c-title">升级漆酶</div>
+            <div class="c-sub">花费 10 积分 · 抵消本轮污染增长${afford ? '' : '（积分不足）'}</div>
+          </button>
+          <button class="choice discard" onclick="choose('discard')">
+            <div class="c-ic">🗑️</div>
+            <div class="c-title">丢弃塑料耗材</div>
+            <div class="c-sub">不花积分 · 接受本轮污染增长</div>
+          </button>
+        </div>
+      ` : `
+        ${feedbackHTML}
+        <div class="next-row">
+          <button class="btn btn-primary" onclick="nextRound()">${isLast ? '查看结算总结 →' : '进入下一轮 →'}</button>
+        </div>
+      `}
+    </div>`;
+}
+
+/* ================= 行为分析 ================= */
+function analyzeBehavior(upgrades, points, pollution) {
+  if (upgrades >= 8) {
+    return {
+      type: '环保优先型', badge: 'eco',
+      text: `在 12 轮中你累计升级漆酶 ${upgrades} 次，说明你更愿意牺牲积分来换取更低的污染。你把环保价值放在资源收益之前，属于「环保优先型」决策者——你愿意为可持续发展支付真实成本。`
+    };
+  }
+  if (upgrades >= 4) {
+    return {
+      type: '权衡平衡型', badge: 'bal',
+      text: `在 12 轮中你累计升级漆酶 ${upgrades} 次，在「升级漆酶」与「丢弃塑料」之间交替权衡。你会根据积分压力动态调整环保投入，属于「权衡平衡型」决策者——环保意愿存在，但受成本与便利性制约。`
+    };
+  }
+  return {
+    type: '积分优先型', badge: 'pts',
+    text: `在 12 轮中你仅升级漆酶 ${upgrades} 次，更多时候选择丢弃塑料以保留积分。你更看重资源积累与短期收益，属于「积分优先型」决策者——环保投入在你的决策中优先级相对较低。`
+  };
+}
+
+/* ================= 结果说明（环保决策参考） ================= */
+function explainResult(upgrades, points, pollution) {
+  let lead, body;
+  if (upgrades >= 8) {
+    lead = '你的选择对应「投入研发生物降解技术」的环保路径';
+    body = '现实中，用漆酶等酶工程菌降解塑料需要持续的资金与研发投入。你愿意为环保支付成本，这提示 HP（Human Practices）设计方向可侧重：向公众科普酶降解塑料技术的原理与可行性、倡导对绿色生物技术的科研与产业投入、以及「以技术替代一次性塑料」的价值叙事。';
+  } else if (upgrades >= 4) {
+    lead = '你的选择对应「有条件的绿色消费」路径';
+    body = '现实中，许多人在环保意愿与成本便利之间摇摆。这提示 HP 设计方向可侧重：降低绿色技术使用门槛、提供便捷且低成本的减塑/回收替代方案、以及让「环保选择」比「丢弃塑料」更省力省钱的机制设计。';
+  } else {
+    lead = '你的选择对应「便利优先、依赖一次性塑料」的习惯';
+    body = '现实中，当收益与环保冲突时，很多人倾向选择更省事、更划算的一次性塑料。这提示 HP 设计方向可侧重：塑料减量与重复使用的宣传教育、一次性耗材的替代与复用方案、以及通过制度或激励让环保行为变得更容易。';
+  }
+  return `<span class="lead">你最终保留了 ${points} 积分，污染指数 ${pollution}%。${lead}。</span><br><br>${body}`;
+}
+
+/* ================= 折线图 ================= */
+function buildLineChart(container, opts) {
+  // opts: { title, data:[{label,value}], color, unit, yMax, yTicks }
+  const W = 660, H = 240, padL = 48, padR = 24, padT = 22, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const n = opts.data.length;
+  const X = i => padL + (n === 1 ? 0 : (i / (n - 1)) * plotW);
+  const Y = v => padT + (1 - v / opts.yMax) * plotH;
+
+  let inner = '';
+  opts.yTicks.forEach(t => {
+    inner += `<line x1="${padL}" y1="${Y(t)}" x2="${W - padR}" y2="${Y(t)}" class="gline"/>`;
+    inner += `<text x="${padL - 8}" y="${Y(t) + 4}" class="glabel" text-anchor="end">${t}</text>`;
+  });
+  opts.data.forEach((d, i) => {
+    if (d.label % 2 === 0) inner += `<text x="${X(i)}" y="${H - 10}" class="glabel" text-anchor="middle">${d.label}</text>`;
+  });
+  const pts = opts.data.map((d, i) => `${X(i)},${Y(d.value)}`).join(' ');
+  inner += `<polyline points="${pts}" class="pline" style="stroke:${opts.color}"/>`;
+  opts.data.forEach((d, i) => {
+    const cx = X(i), cy = Y(d.value), isEnd = (i === 0 || i === n - 1);
+    const pointText = `第 ${d.label} 轮：${d.value}${opts.unit}`;
+    inner += `<circle cx="${cx}" cy="${cy}" r="${isEnd ? 5 : 3.5}" class="pdot" style="stroke:${opts.color}"/>`;
+    inner += `<circle cx="${cx}" cy="${cy}" r="13" class="hit" data-label="${d.label}" data-val="${d.value}" tabindex="0" role="button" aria-label="${pointText}"/>`;
+  });
+  const first = opts.data[0], last = opts.data[n - 1];
+  inner += `<text x="${X(0) + 10}" y="${Y(first.value) - 9}" class="plabel">${first.value}${opts.unit}</text>`;
+  inner += `<text x="${X(n - 1) - 10}" y="${Y(last.value) - 9}" text-anchor="end" class="plabel">${last.value}${opts.unit}</text>`;
+
+  container.innerHTML = `
+    <div class="chartbox">
+      <h4 class="chart-title">${opts.title}</h4>
+      <div class="chart-wrap">
+        <svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="${opts.title}（${first.value}${opts.unit} 至 ${last.value}${opts.unit}）">${inner}</svg>
+        <div class="tooltip" hidden></div>
+      </div>
+    </div>`;
+
+  // 悬浮 / 键盘聚焦提示
+  const wrap = container.querySelector('.chart-wrap');
+  const tip = container.querySelector('.tooltip');
+  function showTip(c) {
+    const r = c.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    tip.textContent = `第 ${c.dataset.label} 轮：${c.dataset.val}${opts.unit}`;
+    tip.style.left = Math.min(w.width - 96, r.left - w.left + 14) + 'px';
+    tip.style.top = Math.max(0, r.top - w.top - 32) + 'px';
+    tip.hidden = false;
+  }
+  function hideTip() { tip.hidden = true; }
+  container.querySelectorAll('.hit').forEach(c => {
+    c.addEventListener('mouseenter', () => showTip(c));
+    c.addEventListener('mouseleave', hideTip);
+    c.addEventListener('focus', () => showTip(c));
+    c.addEventListener('blur', hideTip);
+  });
+}
+
+/* ================= 渲染结算页 ================= */
+function showSummary() {
+  showScreen('screen-summary');
+  const body = document.getElementById('summary-body');
+  document.getElementById('top-state').textContent =
+    `结算 · 积分 ${g.points} · 污染 ${g.pollution}%`;
+
+  const tone = pollutionTone(g.pollution);
+  const a = analyzeBehavior(g.upgrades, g.points, g.pollution);
+  const explain = explainResult(g.upgrades, g.points, g.pollution);
+
+  // 历史表
+  let rows = g.history.map(h => `
+    <tr>
+      <td class="num">${h.round}</td>
+      <td>${h.choice === 'upgrade' ? '<span class="chip up">升级漆酶</span>' : '<span class="chip disc">丢弃塑料</span>'}</td>
+      <td class="num">${h.points}</td>
+      <td class="num">${h.pollution}%</td>
+      <td class="num">${h.upgrades}</td>
+    </tr>`).join('');
+
+  body.innerHTML = `
+    <div class="summary-head">
+      <p class="eyebrow">挑战完成</p>
+      <h1>你的结算总结</h1>
+      <p>下面是你在 12 轮塑料权衡中的完整结果与反馈记录。</p>
+    </div>
+
+    <!-- 1. 核心结果数据 -->
+    <div class="hero-grid">
+      <div class="hero">
+        <div class="lab">最终剩余积分</div>
+        <div class="val mono">${g.points}<small>分</small></div>
+        <div class="sub">起始 100 分 · 本轮共 12 次任务</div>
+      </div>
+      <div class="hero">
+        <div class="lab">最终污染指数</div>
+        <div class="val mono ${tone.cls}">${g.pollution}<small>%</small></div>
+        <div class="bar"><i class="${tone.cls}" style="width:${Math.min(100, g.pollution)}%"></i></div>
+      </div>
+      <div class="hero">
+        <div class="lab">累计升级漆酶</div>
+        <div class="val mono">${g.upgrades}<small>次</small></div>
+        <div class="sub">另有 ${TOTAL_ROUNDS - g.upgrades} 次选择丢弃塑料</div>
+      </div>
+    </div>
+
+    <!-- 2. 玩家行为分析 -->
+    <div class="card">
+      <div class="card-title">玩家行为分析</div>
+      <span class="badge ${a.badge}">${a.type}</span>
+      <p class="analysis-text">${a.text}</p>
+    </div>
+
+    <!-- 3. 结果可视化 -->
+    <div class="card">
+      <div class="card-title">结果可视化</div>
+      <div class="charts-grid">
+        <div id="chart-points"></div>
+        <div id="chart-pollution"></div>
+      </div>
+      <div class="table-wrap">
+        <table class="history">
+          <thead><tr><th>轮次</th><th>选择</th><th>积分</th><th>污染</th><th>累计升级</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4. 开放式问题 -->
+    <div class="card">
+      <div class="card-title">你的想法</div>
+      <label class="field-label" for="feedback-reason">你为什么选择升级漆酶，或为什么拒绝升级？</label>
+      <textarea id="feedback-reason" placeholder="例如：我更看重积分，因为…… / 我愿意为降低污染花钱，因为……" oninput="refreshExportPreview()"></textarea>
+      <div class="hint">你的真实想法将用于 iGEM 项目 HP 设计方向的参考，非常感谢。</div>
+      <div class="optional-q">
+        <div class="q-title">如果这是现实中的实验室，你的真实选择更接近？（可选）</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="real-pref" value="环保优先" onchange="refreshExportPreview()"><span>🌱 环保优先</span></label>
+          <label class="radio-pill"><input type="radio" name="real-pref" value="权衡平衡" onchange="refreshExportPreview()"><span>⚖️ 权衡平衡</span></label>
+          <label class="radio-pill"><input type="radio" name="real-pref" value="积分/收益优先" onchange="refreshExportPreview()"><span>💰 积分/收益优先</span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 结果说明 -->
+    <div class="card">
+      <div class="card-title">结果说明 · 环保决策参考</div>
+      <p class="explain-text">${explain}</p>
+    </div>
+
+    <!-- 6. 数据输出 -->
+    <div class="card">
+      <div class="card-title">完整数据输出</div>
+      <div class="export-actions">
+        <button class="btn btn-primary" onclick="downloadJSON()">📥 下载 JSON</button>
+        <button class="btn btn-ghost" onclick="copyJSON()">📋 复制数据</button>
+        <button class="btn btn-ghost" onclick="startChallenge()">🔄 重新开始</button>
+      </div>
+      <pre class="json" id="export-preview"></pre>
+    </div>`;
+
+  // 画两张折线图
+  buildLineChart(document.getElementById('chart-points'), {
+    title: '积分变化曲线',
+    data: g.trajectory.map(p => ({ label: p.round, value: p.points })),
+    color: 'var(--accent)', unit: '分', yMax: 180, yTicks: [0, 60, 120, 180]
+  });
+  buildLineChart(document.getElementById('chart-pollution'), {
+    title: '污染指数变化过程',
+    data: g.trajectory.map(p => ({ label: p.round, value: p.pollution })),
+    color: 'var(--warn)', unit: '%', yMax: 30, yTicks: [0, 10, 20, 30]
+  });
+
+  refreshExportPreview();
+}
+
+/* ================= 数据导出 ================= */
+function collectExportData() {
+  const reason = document.getElementById('feedback-reason').value.trim();
+  const pref = document.querySelector('input[name="real-pref"]:checked');
+  return {
+    meta: { game: '塑料权衡挑战', totalRounds: TOTAL_ROUNDS, exportedAt: new Date().toLocaleString('zh-CN') },
+    result: {
+      finalPoints: g.points,
+      finalPollutionPercent: g.pollution,
+      upgradeCount: g.upgrades,
+      discardCount: TOTAL_ROUNDS - g.upgrades,
+    },
+    behaviorType: analyzeBehavior(g.upgrades, g.points, g.pollution).type,
+    feedback: { reasonText: reason, realLifePreference: pref ? pref.value : '' },
+    history: g.history,
+    trajectory: g.trajectory,
+  };
+}
+
+function refreshExportPreview() {
+  const el = document.getElementById('export-preview');
+  if (el) el.textContent = JSON.stringify(collectExportData(), null, 2);
+}
+
+function downloadJSON() {
+  const data = JSON.stringify(collectExportData(), null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '塑料权衡挑战-结果.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);   // 延迟释放，避免 Firefox 下载静默失败
+}
+
+function copyJSON() {
+  const data = JSON.stringify(collectExportData(), null, 2);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(data).then(() => {
+      alert('✅ 数据已复制到剪贴板');
+    }).catch(() => {
+      prompt('复制以下数据（Ctrl/Cmd+C）：', data);   // 降级：无权限时弹窗手动复制
+    });
+  } else {
+    prompt('复制以下数据（Ctrl/Cmd+C）：', data);     // 无剪贴板 API（file:// 或旧浏览器）
+  }
+}
+</script>
+</body>
+</html>
