@@ -147,6 +147,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .stat .val { font-size: 30px; font-weight: 700; margin: 4px 0 0; }
 .stat .val small { font-size: 14px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
 .stat.round .val { color: var(--ink); }
+.stat .val.level { font-size: 20px; white-space: nowrap; }
 
 /* 污染进度条 */
 .bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 10px; }
@@ -172,6 +173,14 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .delta-up { color: var(--danger); font-weight: 700; }
 .delta-gain { color: var(--good); font-weight: 700; }
 .delta-cost { color: var(--danger); font-weight: 700; }
+
+/* 超标惩罚提示 */
+.penalty-notice {
+  display: flex; align-items: center; gap: 8px; margin: 12px 0;
+  background: var(--danger-soft); border: 1px solid var(--danger); border-radius: 12px;
+  padding: 12px 16px; font-size: 14px; color: var(--danger); font-weight: 600;
+}
+.penalty-notice b { font-weight: 800; }
 .question { font-size: 16px; margin: 18px 0 12px; font-weight: 600; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .choice {
@@ -328,19 +337,23 @@ table.history td.num { font-family: "SF Mono", "Consolas", "Menlo", monospace; f
       <div class="rule-list">
         <div class="rule">
           <span class="ic">🎯</span>
-          <div><h4>起始状态</h4><p>你拥有 <b>100 积分</b>，污染指数从 <b>0%</b> 开始。</p></div>
+          <div><h4>起始状态</h4><p>你拥有 <b>100 积分</b>，污染指数从较低水平开始。</p></div>
         </div>
         <div class="rule">
           <span class="ic">🧪</span>
-          <div><h4>每轮任务</h4><p>完成一项实验室任务，自动 <b>+5 积分</b>，同时污染指数 <b>+2%</b>。</p></div>
+          <div><h4>每轮任务</h4><p>完成一项实验室任务，自动 <b>+5 积分</b>，同时污染指数上升。</p></div>
         </div>
         <div class="rule">
           <span class="ic">⚖️</span>
           <div><h4>你的选择</h4><p>「<b>升级漆酶</b>」：花 10 积分，抵消本轮污染增长；或「<b>丢弃塑料耗材</b>」：保留积分，接受污染增长。</p></div>
         </div>
         <div class="rule">
+          <span class="ic">⚠️</span>
+          <div><h4>环境惩罚</h4><p>污染过高会触发惩罚并扣除积分。为避免刻意规避，具体超标标准将在结算时揭晓。</p></div>
+        </div>
+        <div class="rule">
           <span class="ic">📊</span>
-          <div><h4>最终结算</h4><p>12 轮结束后，查看你的最终积分、污染指数、行为分析，并留下你的真实想法。</p></div>
+          <div><h4>最终结算</h4><p>12 轮结束后，查看完整污染数据、行为分析，并留下你的真实想法。</p></div>
         </div>
       </div>
       <button class="btn btn-primary btn-block" onclick="startChallenge()">🧪 开始挑战</button>
@@ -364,8 +377,10 @@ table.history td.num { font-family: "SF Mono", "Consolas", "Menlo", monospace; f
 const TOTAL_ROUNDS = 12;
 const START_POINTS = 100;
 const TASK_POINTS = 5;      // 每轮实验室任务 +5 积分
-const TASK_POLLUTION = 2;   // 每轮实验室任务污染 +2%
-const UPGRADE_COST = 10;    // 升级漆酶花费 10 积分（恰好抵消本轮 +2% 污染）
+const TASK_POLLUTION = 5;   // 每轮实验室任务污染 +5%（由 +2% 提升，使 50% 超标阈值可被触发）
+const UPGRADE_COST = 10;    // 升级漆酶花费 10 积分（抵消本轮 +5% 污染）
+const PENALTY_THRESHOLD = 50;  // 污染超标阈值（对玩家隐藏）
+const PENALTY_COST = 30;       // 污染首次超标时一次性扣除的积分（= 3 次升级成本）
 
 let g = null;               // 当前游戏状态
 
@@ -375,6 +390,9 @@ function resetGame() {
     points: START_POINTS,   // 当前积分
     pollution: 0,           // 当前污染指数（%）
     upgrades: 0,            // 累计升级漆酶次数
+    penaltyTriggered: false,// 是否已触发超标惩罚
+    penaltyRound: null,     // 触发惩罚的轮次
+    penaltyCost: 0,         // 实际扣除的惩罚积分
     history: [],            // 每轮记录：{round, choice, points, pollution, upgrades}
     trajectory: [{ round: 0, points: START_POINTS, pollution: 0 }], // 含起始点，用于画曲线
   };
@@ -395,10 +413,17 @@ function startChallenge() {
   startRound();
 }
 
-// 进入一轮：自动完成实验室任务（+5 积分、+2% 污染）
+// 进入一轮：自动完成实验室任务（+5 积分、+5% 污染），并检测是否触发超标惩罚
 function startRound() {
   g.points += TASK_POINTS;
   g.pollution += TASK_POLLUTION;
+  // 污染超标惩罚：首次达到阈值（≥50%）时自动触发一次，扣除固定积分
+  if (!g.penaltyTriggered && g.pollution >= PENALTY_THRESHOLD) {
+    g.penaltyTriggered = true;
+    g.penaltyRound = g.round;
+    g.penaltyCost = PENALTY_COST;
+    g.points -= PENALTY_COST;
+  }
   showScreen('screen-game');
   renderGame('choice');
 }
@@ -433,22 +458,39 @@ function nextRound() {
   }
 }
 
-/* ================= 污染状态色 ================= */
+/* ================= 污染状态 ================= */
+// 结算页使用：按精确数值着色
 function pollutionTone(p) {
-  if (p < 8) return { cls: 'tone-good', color: 'var(--good)' };
-  if (p < 16) return { cls: 'tone-warn', color: 'var(--warn)' };
-  return { cls: 'tone-danger', color: 'var(--danger)' };
+  if (p >= PENALTY_THRESHOLD) return { cls: 'tone-danger', color: 'var(--danger)' };
+  if (p >= 20) return { cls: 'tone-warn', color: 'var(--warn)' };
+  return { cls: 'tone-good', color: 'var(--good)' };
+}
+
+// 游戏过程中使用：只显示定性等级，隐藏精确数值与阈值（前置隐藏策略）
+function pollutionLevel(p) {
+  if (p >= PENALTY_THRESHOLD) return { label: '严重超标', ic: '🔴', cls: 'tone-danger', steps: 4 };
+  if (p >= 40)                return { label: '较高',     ic: '🟠', cls: 'tone-warn',   steps: 3 };
+  if (p >= 20)                return { label: '偏高',     ic: '🟡', cls: 'tone-warn',   steps: 2 };
+  return                       { label: '良好',     ic: '🟢', cls: 'tone-good',  steps: 1 };
 }
 
 /* ================= 渲染游戏页 ================= */
 function renderGame(phase, lastChoice) {
   const body = document.getElementById('game-body');
-  const tone = pollutionTone(g.pollution);
+  const level = pollutionLevel(g.pollution);   // 定性等级（隐藏精确数值）
   const afford = g.points >= UPGRADE_COST;
   const isLast = g.round === TOTAL_ROUNDS;
 
   document.getElementById('top-state').textContent =
-    `第 ${g.round} / ${TOTAL_ROUNDS} 轮 · 积分 ${g.points} · 污染 ${g.pollution}%`;
+    `第 ${g.round} / ${TOTAL_ROUNDS} 轮 · 积分 ${g.points} · 污染 ${level.ic}${level.label}`;
+
+  // 超标惩罚提示：本回合刚触发 vs 已处于超标状态
+  let penaltyHTML = '';
+  if (g.penaltyRound === g.round) {
+    penaltyHTML = `<div class="penalty-notice">⚠️ 污染已超标，触发「生态失衡惩罚」：本轮扣除 <b>${g.penaltyCost}</b> 积分。</div>`;
+  } else if (g.penaltyTriggered) {
+    penaltyHTML = `<div class="penalty-notice">⚠️ 污染处于超标状态。</div>`;
+  }
 
   let feedbackHTML = '';
   if (phase === 'feedback') {
@@ -456,15 +498,15 @@ function renderGame(phase, lastChoice) {
       feedbackHTML = `
         <div class="feedback">
           <div class="fb-title">✅ 升级成功</div>
-          <div>花费 <b class="delta-cost">-${UPGRADE_COST} 积分</b>，本轮污染增长已被漆酶 <b>抵消</b>（-${TASK_POLLUTION}%）。</div>
-          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染指数 ${g.pollution}% · 累计升级 ${g.upgrades} 次</div>
+          <div>花费 <b class="delta-cost">-${UPGRADE_COST} 积分</b>，本轮污染增长已被漆酶 <b>抵消</b>。</div>
+          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染${level.ic}${level.label} · 累计升级 ${g.upgrades} 次</div>
         </div>`;
     } else {
       feedbackHTML = `
         <div class="feedback">
           <div class="fb-title">🗑️ 已丢弃塑料耗材</div>
-          <div>本轮污染增长 <b class="delta-up">+${TASK_POLLUTION}%</b> 无法抵消，积分保持不变。</div>
-          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染指数 ${g.pollution}% · 累计升级 ${g.upgrades} 次</div>
+          <div>本轮污染上升，积分保持不变。</div>
+          <div class="fb-detail">当前状态：积分 ${g.points} 分 · 污染${level.ic}${level.label} · 累计升级 ${g.upgrades} 次</div>
         </div>`;
     }
   }
@@ -481,8 +523,8 @@ function renderGame(phase, lastChoice) {
       </div>
       <div class="stat">
         <div class="lab">污染指数</div>
-        <div class="val ${tone.cls}" id="stat-pollution">${g.pollution}<small>%</small></div>
-        <div class="bar"><i class="${tone.cls}" style="width:${Math.min(100, g.pollution)}%"></i></div>
+        <div class="val level ${level.cls}" id="stat-pollution">${level.ic} ${level.label}</div>
+        <div class="bar"><i class="${level.cls}" style="width:${level.steps * 25}%"></i></div>
       </div>
     </div>
 
@@ -494,8 +536,10 @@ function renderGame(phase, lastChoice) {
 
       <div class="task-banner">
         <span class="ic">🧪</span>
-        <span>本轮实验室任务完成：积分 <b class="delta-gain">+${TASK_POINTS}</b>，污染指数 <b class="delta-up">+${TASK_POLLUTION}%</b>。</span>
+        <span>本轮实验室任务完成：积分 <b class="delta-gain">+${TASK_POINTS}</b>，污染指数上升。</span>
       </div>
+
+      ${penaltyHTML}
 
       ${phase === 'choice' ? `
         <div class="question">现在，这份塑料耗材需要处理，你会怎么选择？</div>
@@ -660,6 +704,18 @@ function showSummary() {
       </div>
     </div>
 
+    <!-- 1.5 环境惩罚揭示（游戏过程中隐藏，现揭晓） -->
+    <div class="card">
+      <div class="card-title">环境惩罚揭示</div>
+      <p class="explain-text">
+        为避免你在游戏过程中刻意把污染控制在阈值以下，我们<b>隐藏了污染指数的精确数值</b>，只显示定性等级。
+        实际超标阈值为 <b>${PENALTY_THRESHOLD}%</b>，触发后一次性扣除 <b>${PENALTY_COST} 积分</b>。
+        ${g.penaltyTriggered
+          ? `你在<b>第 ${g.penaltyRound} 轮</b>污染达到超标线，触发了「生态失衡惩罚」，被扣除 <b>${g.penaltyCost} 积分</b>。`
+          : `你全程未触发惩罚（污染始终低于 ${PENALTY_THRESHOLD}%）。`}
+      </p>
+    </div>
+
     <!-- 2. 玩家行为分析 -->
     <div class="card">
       <div class="card-title">玩家行为分析</div>
@@ -724,7 +780,7 @@ function showSummary() {
   buildLineChart(document.getElementById('chart-pollution'), {
     title: '污染指数变化过程',
     data: g.trajectory.map(p => ({ label: p.round, value: p.pollution })),
-    color: 'var(--warn)', unit: '%', yMax: 30, yTicks: [0, 10, 20, 30]
+    color: 'var(--warn)', unit: '%', yMax: 60, yTicks: [0, 20, 40, 60]
   });
 
   refreshExportPreview();
@@ -735,12 +791,19 @@ function collectExportData() {
   const reason = document.getElementById('feedback-reason').value.trim();
   const pref = document.querySelector('input[name="real-pref"]:checked');
   return {
-    meta: { game: '塑料权衡挑战', totalRounds: TOTAL_ROUNDS, exportedAt: new Date().toLocaleString('zh-CN') },
+    meta: {
+      game: '塑料权衡挑战', totalRounds: TOTAL_ROUNDS,
+      taskPollutionPercent: TASK_POLLUTION, penaltyThresholdPercent: PENALTY_THRESHOLD, penaltyCost: PENALTY_COST,
+      exportedAt: new Date().toLocaleString('zh-CN')
+    },
     result: {
       finalPoints: g.points,
       finalPollutionPercent: g.pollution,
       upgradeCount: g.upgrades,
       discardCount: TOTAL_ROUNDS - g.upgrades,
+      penaltyTriggered: g.penaltyTriggered,
+      penaltyRound: g.penaltyRound,
+      penaltyCost: g.penaltyCost,
     },
     behaviorType: analyzeBehavior(g.upgrades, g.points, g.pollution).type,
     feedback: { reasonText: reason, realLifePreference: pref ? pref.value : '' },
